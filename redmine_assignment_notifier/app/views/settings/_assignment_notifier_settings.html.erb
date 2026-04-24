@@ -1,0 +1,91 @@
+<table class="form" style="width:100%">
+  <tr>
+    <th style="width:30%; white-space:nowrap">
+      <label for="settings_polling_interval">Intervalo de atualização (s)</label>
+    </th>
+    <td>
+      <%= text_field_tag 'settings[polling_interval]',
+            @settings['polling_interval'] || 30,
+            id:    'settings_polling_interval',
+            type:  'number',
+            min:   '10',
+            max:   '3600',
+            style: 'width:80px' %>
+      <em class="info">Frequência com que o navegador verifica novas notificações. Mínimo: 10 s.</em>
+    </td>
+  </tr>
+  <tr>
+    <th style="white-space:nowrap">
+      <label for="settings_sound_enabled">Som de notificação</label>
+    </th>
+    <td>
+      <%= check_box_tag 'settings[sound_enabled]',
+            '1',
+            @settings['sound_enabled'].to_s != 'false',
+            id: 'settings_sound_enabled' %>
+      <label for="settings_sound_enabled">Emitir som ao receber nova notificação</label>
+    </td>
+  </tr>
+  <tr>
+    <th style="white-space:nowrap">
+      <label for="settings_sound_type">Tipo de som</label>
+    </th>
+    <td>
+      <%= select_tag 'settings[sound_type]',
+            options_for_select([
+              ['Dois tons suaves (padrão)', 'double_tone'],
+              ['Bipe simples',              'simple_beep'],
+              ['Sino triplo',               'triple_bell'],
+              ['Alerta urgente',            'urgent']
+            ], @settings['sound_type'] || 'double_tone'),
+            id: 'settings_sound_type' %>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" style="padding-top:14px; padding-bottom:4px">
+      <strong style="font-size:13px; color:#555">🤖 Assistente IA (OpenAI)</strong>
+      <hr style="margin:6px 0; border-color:#ddd">
+    </td>
+  </tr>
+  <tr>
+    <th style="white-space:nowrap">
+      <label for="settings_ai_enabled">Ativar assistente IA</label>
+    </th>
+    <td>
+      <%= check_box_tag 'settings[ai_enabled]',
+            '1',
+            @settings['ai_enabled'].to_s == 'true' || @settings['ai_enabled'] == '1',
+            id: 'settings_ai_enabled' %>
+      <label for="settings_ai_enabled">Gerar resumo inteligente ao atribuir tarefa</label>
+    </td>
+  </tr>
+  <tr>
+    <th style="white-space:nowrap">
+      <label for="settings_openai_api_key">Chave da API OpenAI</label>
+    </th>
+    <td>
+      <%= password_field_tag 'settings[openai_api_key]',
+            @settings['openai_api_key'],
+            id:          'settings_openai_api_key',
+            style:       'width:320px; max-width:100%',
+            placeholder: 'sk-...' %>
+      <em class="info">Obtenha em platform.openai.com/api-keys</em>
+    </td>
+  </tr>
+  <tr>
+    <th style="white-space:nowrap">
+      <label for="settings_ai_model">Modelo OpenAI</label>
+    </th>
+    <td>
+      <%= select_tag 'settings[ai_model]',
+            options_for_select([
+              ['GPT-4o Mini (recomendado — barato e rápido)', 'gpt-4o-mini'],
+              ['GPT-4o (mais inteligente)',                   'gpt-4o'],
+              ['GPT-4 Turbo',                                 'gpt-4-turbo'],
+              ['GPT-3.5 Turbo (mais econômico)',              'gpt-3.5-turbo']
+            ], @settings['ai_model'] || 'gpt-4o-mini'),
+            id: 'settings_ai_model' %>
+      <em class="info">GPT-4o Mini cobre a maioria dos casos com custo mínimo.</em>
+    </td>
+  </tr>
+</table>

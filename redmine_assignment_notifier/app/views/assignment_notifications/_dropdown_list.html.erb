@@ -1,0 +1,61 @@
+<div class="bell-dropdown-header">
+  <span class="bell-dropdown-title">🔔 Notificações</span>
+  <%= link_to 'Marcar todas como lidas',
+        mark_all_read_assignment_notifications_path,
+        method: :patch,
+        class:  'bell-mark-all' %>
+</div>
+
+<ul class="bell-list">
+  <% if notifications.empty? %>
+    <li class="bell-empty">Nenhuma notificação não lida.</li>
+  <% else %>
+    <% notifications.each do |n| %>
+      <li class="bell-item <%= 'bell-item--unread' unless n.read %>">
+
+        <div class="bell-item-title">
+          <%= link_to issue_path(n.issue), class: 'bell-issue-link' do %>
+            <span class="bell-issue-id">#<%= n.issue.id %></span>
+            <span class="bell-issue-subject"><%= n.issue.subject %></span>
+          <% end %>
+        </div>
+
+        <div class="bell-item-meta">
+          <span class="bell-meta-tag bell-meta-project">📁 <%= n.issue.project.name %></span>
+          <span class="bell-meta-tag bell-meta-status"><%= n.issue.status.name %></span>
+          <span class="bell-meta-tag bell-meta-tracker"><%= n.issue.tracker.name %></span>
+        </div>
+
+        <% if n.ai_summary.present? %>
+          <div class="bell-ai-block">
+            <button type="button" class="bell-ai-toggle" data-expanded="false">
+              Resumo
+              <span class="bell-ai-arrow">▼</span>
+            </button>
+            <div class="bell-ai-body" style="display:none">
+              <%= raw(n.ai_summary) %>
+            </div>
+          </div>
+        <% elsif n.last_comment.present? %>
+          <div class="bell-item-comment">
+            <span class="bell-comment-icon">💬</span>
+            <span class="bell-comment-text"><%= n.last_comment %></span>
+          </div>
+        <% else %>
+          <div class="bell-item-comment">
+            <em class="bell-no-comment">Tarefa atribuída sem observação</em>
+          </div>
+        <% end %>
+
+        <div class="bell-item-footer">
+          <span class="bell-time">🕒 <%= time_ago_in_words(n.created_at) %> atrás</span>
+          <%= link_to 'Marcar como lida',
+                mark_read_assignment_notification_path(n),
+                method: :patch,
+                class:  'bell-mark-read' %>
+        </div>
+
+      </li>
+    <% end %>
+  <% end %>
+</ul>

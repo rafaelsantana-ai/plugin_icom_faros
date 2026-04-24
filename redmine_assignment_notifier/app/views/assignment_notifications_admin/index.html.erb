@@ -1,0 +1,74 @@
+<% html_title 'Notificações de Atribuição' %>
+
+<% content_for :header_tags do %>
+  <%= stylesheet_link_tag 'assignment_notifier', plugin: 'redmine_assignment_notifier' %>
+<% end %>
+
+<div class="contextual">
+  <%= link_to 'Administração', admin_path %> &raquo;
+  <strong>Notificações de Atribuição</strong>
+</div>
+
+<h2>Notificações de Atribuição</h2>
+
+<div class="an-admin-summary">
+  <div class="an-card an-card--unread">
+    <div class="an-card-value"><%= @total_unread %></div>
+    <div class="an-card-label">Não lidas</div>
+  </div>
+  <div class="an-card an-card--today">
+    <div class="an-card-value"><%= @total_today %></div>
+    <div class="an-card-label">Disparadas hoje</div>
+  </div>
+</div>
+
+<% if @notifications.empty? %>
+  <p class="nodata"><em>Nenhuma notificação registrada.</em></p>
+<% else %>
+  <table class="list an-admin-table">
+    <thead>
+      <tr>
+        <th>Usuário</th>
+        <th>Tarefa</th>
+        <th>Projeto</th>
+        <th>Último Comentário</th>
+        <th>Status</th>
+        <th>Data</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @notifications.each do |n| %>
+        <tr class="<%= cycle('odd', 'even') %> <%= 'an-row--unread' unless n.read %>">
+          <td><%= n.user&.name || '—' %></td>
+          <td>
+            <% if n.issue %>
+              <%= link_to "##{n.issue.id} — #{n.issue.subject}", issue_path(n.issue) %>
+            <% else %>
+              <em>Tarefa removida</em>
+            <% end %>
+          </td>
+          <td><%= n.issue&.project&.name || '—' %></td>
+          <td>
+            <% if n.last_comment.present? %>
+              <span class="an-comment-preview"><%= n.last_comment %></span>
+            <% else %>
+              <em class="an-no-comment">—</em>
+            <% end %>
+          </td>
+          <td>
+            <% if n.read %>
+              <span class="an-status an-status--read">Lida</span>
+            <% else %>
+              <span class="an-status an-status--unread">Não lida</span>
+            <% end %>
+          </td>
+          <td><%= format_time(n.created_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+
+  <div class="pagination">
+    <%= pagination_links_full @notifications %>
+  </div>
+<% end %>

@@ -1,0 +1,419 @@
+<% content_for :header_tags do %>
+  <%= stylesheet_link_tag 'redmine_dashboard', plugin: 'readmine_dashboard' %>
+  <%= javascript_include_tag 'redmine_dashboard', plugin: 'readmine_dashboard' %>
+<% end %>
+
+<div class="rd-dashboard">
+  <% enabled_widgets = Array(@enabled_widgets || DashboardPreference::ALL_WIDGETS) %>
+  <% show_job_radar = enabled_widgets.include?('job_radar') %>
+  <% show_side_overview = enabled_widgets.include?('side_overview') %>
+  <% show_task_list = enabled_widgets.include?('task_list') %>
+
+  <section class="rd-hero">
+    <div class="rd-hero-copy">
+      <span class="rd-eyebrow">Painel operacional</span>
+      <h2 class="rd-title">Dashboard</h2>
+      <p class="rd-subtitle">
+        Visao consolidada dos JOBs selecionados, com andamento, retrabalho e fila por projeto.
+      </p>
+    </div>
+    <div class="rd-hero-side">
+      <div class="rd-hero-metrics">
+        <span><strong><%= @data[:selected_jobs].size %></strong> JOBs</span>
+        <span><strong><%= @data[:total_tasks] %></strong> tarefas</span>
+        <span><strong><%= @data[:rework_summary][:affected] %></strong> com retrabalho</span>
+      </div>
+      <%= link_to 'Recarregar', dashboard_home_path(force: 1, job_ids: @selected_job_ids, pt: @project_tab, st: @status_filter), class: 'rd-reload-link' %>
+    </div>
+  </section>
+
+  <div class="rd-filter-mini">
+    <div class="rd-filter-mini-toggle" onclick="rdToggleJobFilter()">
+      <span>JOBs ativos visiveis ao usuario</span>
+      <span id="rd-job-filter-arrow">v</span>
+    </div>
+    <div id="rd-job-filter-body" class="rd-filter-mini-body" style="display:none">
+      <%= form_tag dashboard_home_path, method: :get, class: 'rd-filter-mini-form' do %>
+        <%= hidden_field_tag :job_filter_submitted, 1 %>
+        <%= hidden_field_tag :page, 1 %>
+        <%= hidden_field_tag :rj, @selected_radar_job_id if @selected_radar_job_id.present? %>
+        <%= hidden_field_tag :pt, @project_tab if @project_tab.present? %>
+        <%= hidden_field_tag :st, @status_filter if @status_filter.present? %>
+
+        <div class="rd-filter-mini-search">
+          <input type="text" id="rd-job-search"
+                 placeholder="Buscar por ID, projeto ou assunto do JOB..."
+                 class="rd-filter-mini-input" autocomplete="off" />
+        </div>
+
+        <div class="rd-project-checklist" id="rd-job-list">
+          <% @job_options.each do |job| %>
+            <% label_text = "##{job.id} #{job.project.name} #{job.subject}" %>
+            <label class="rd-project-check-item"
+                   data-name="<%= label_text.downcase %>"
+                   data-id="<%= job.id %>">
+              <%= check_box_tag 'job_ids[]', job.id, @selected_job_ids.include?(job.id) %>
+              <span class="rd-proj-id">#<%= job.id %></span>
+              <strong><%= job.project.name %></strong>
+              <span><%= job.subject %></span>
+            </label>
+          <% end %>
+          <div id="rd-job-empty" class="rd-proj-empty" style="display:none">
+            Nenhum JOB encontrado.
+          </div>
+        </div>
+
+        <div class="rd-filter-mini-footer">
+          <input type="submit" value="Aplicar selecao de JOBs" class="rd-btn-save-filter" />
+          <button type="button" class="rd-btn-clear-filter"
+                  onclick="document.querySelectorAll('#rd-job-list input[type=checkbox]').forEach(function(c){ c.checked = false; })">
+            Limpar selecao de JOBs
+          </button>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <% if @data[:selected_jobs].any? %>
+    <section class="rd-selection-strip">
+      <div class="rd-selection-copy">
+        <span class="rd-selection-label">Escopo ativo</span>
+        <strong><%= @data[:selected_jobs].size %></strong> JOB(s) carregados
+      </div>
+      <div class="rd-selection-chips">
+        <% @data[:selected_jobs].each do |job| %>
+          <span class="rd-job-chip">
+            <%= link_to "##{job[:id]}", issue_path(job[:id]) %>
+            <strong><%= job[:project] %></strong>
+          </span>
+        <% end %>
+      </div>
+      <%= link_to 'Resetar dashboard', dashboard_home_path(reset: 1), class: 'rd-filter-clear' %>
+    </section>
+  <% end %>
+
+  <% if @personalization_enabled %>
+    <section class="rd-panel rd-panel--preferences">
+      <div class="rd-panel-title">Personalizacao pessoal</div>
+      <div class="rd-preferences-body">
+        <%= form_tag dashboard_preferences_path, method: :post, class: 'rd-preferences-form' do %>
+          <%= hidden_field_tag :page, @data[:current_page] || @page || 1 %>
+          <%= hidden_field_tag :pt, @project_tab if @project_tab %>
+          <%= hidden_field_tag :st, @status_filter if @status_filter %>
+          <%= hidden_field_tag :rj, @selected_radar_job_id if @selected_radar_job_id %>
+          <% @selected_job_ids.each do |job_id| %>
+            <%= hidden_field_tag 'job_ids[]', job_id %>
+          <% end %>
+
+          <label class="rd-preference-option">
+            <%= check_box_tag 'widgets[]', 'job_radar', show_job_radar %>
+            <span>Radar dos JOBs</span>
+          </label>
+          <label class="rd-preference-option">
+            <%= check_box_tag 'widgets[]', 'side_overview', show_side_overview %>
+            <span>Painel lateral</span>
+          </label>
+          <label class="rd-preference-option">
+            <%= check_box_tag 'widgets[]', 'task_list', show_task_list %>
+            <span>Lista de tarefas</span>
+          </label>
+
+          <input type="submit" value="Salvar minha visualizacao" class="rd-btn-save-filter" />
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+
+  <% if show_job_radar || show_side_overview %>
+  <div class="rd-overview-grid <%= show_job_radar && show_side_overview ? '' : 'rd-overview-grid--single' %>">
+    <% if show_job_radar %>
+    <section class="rd-panel rd-panel--hero">
+      <div class="rd-panel-title">Radar dos JOBs</div>
+      <% if @selected_job_ids.empty? %>
+        <p class="rd-empty">Selecione ao menos um JOB para carregar o dashboard.</p>
+      <% elsif @data[:job_completion].empty? %>
+        <p class="rd-empty">Sem tarefas nos JOBs selecionados.</p>
+      <% else %>
+        <% first_job = @data[:job_completion].find { |job| job[:id] == @selected_radar_job_id } || @data[:job_completion].first %>
+        <div class="rd-job-radar">
+          <div class="rd-job-radar-head">
+            <div>
+              <div class="rd-side-title">JOB em foco</div>
+              <p class="rd-muted-text">Selecione um JOB para inspecionar a fatia de conclusao.</p>
+            </div>
+
+            <div class="rd-job-radar-select-wrap">
+              <label class="rd-filter-label" for="rd-job-radar-select">Filtro do radar</label>
+              <div class="rd-filter-hint">Escolha um JOB na lista para trocar o grafico.</div>
+              <select id="rd-job-radar-select" class="rd-status-select rd-job-radar-select">
+                <% @data[:job_completion].each do |job| %>
+                  <option value="<%= job[:id] %>"
+                          data-id="<%= job[:id] %>"
+                          data-url="<%= issue_path(job[:id]) %>"
+                          data-project="<%= job[:project] %>"
+                          data-subject="<%= job[:subject] %>"
+                          data-pct="<%= job[:pct] %>"
+                          data-done="<%= job[:done] %>"
+                          data-pending="<%= job[:pending] %>"
+                          data-total="<%= job[:total] %>"
+                          <%= 'selected' if job[:id] == first_job[:id] %>>
+                    #<%= job[:id] %> | <%= job[:project] %> | <%= truncate(job[:subject].presence || 'Sem nome', length: 72) %>
+                  </option>
+                <% end %>
+              </select>
+            </div>
+          </div>
+
+          <div class="rd-job-radar-body">
+            <div class="rd-job-pie-card">
+              <div class="rd-job-pie" id="rd-job-pie" style="--rd-job-pct: <%= first_job[:pct] %>%;">
+                <div class="rd-job-pie-inner">
+                  <strong id="rd-job-pie-pct"><%= first_job[:pct] %>%</strong>
+                  <span>Done</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="rd-job-radar-info">
+              <div class="rd-job-radar-title">
+                <a id="rd-job-radar-link" href="<%= issue_path(first_job[:id]) %>">#<%= first_job[:id] %></a>
+                <strong id="rd-job-radar-project"><%= first_job[:project] %></strong>
+              </div>
+
+              <div class="rd-job-radar-subject" id="rd-job-radar-subject"><%= first_job[:subject] %></div>
+
+              <div class="rd-job-radar-metrics">
+                <div class="rd-job-radar-metric">
+                  <span>Concluidas</span>
+                  <strong id="rd-job-radar-done"><%= first_job[:done] %></strong>
+                </div>
+                <div class="rd-job-radar-metric">
+                  <span>Pendentes</span>
+                  <strong id="rd-job-radar-pending"><%= first_job[:pending] %></strong>
+                </div>
+                <div class="rd-job-radar-metric">
+                  <span>Total</span>
+                  <strong id="rd-job-radar-total"><%= first_job[:total] %></strong>
+                </div>
+              </div>
+
+              <div class="rd-job-radar-legend">
+                <span class="rd-job-radar-legend-item">
+                  <i class="rd-job-radar-dot rd-job-radar-dot--done"></i>
+                  Done
+                </span>
+                <span class="rd-job-radar-legend-item">
+                  <i class="rd-job-radar-dot rd-job-radar-dot--pending"></i>
+                  Pendente
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      <% end %>
+    </section>
+    <% end %>
+
+    <% if show_side_overview %>
+    <section class="rd-panel rd-panel--side">
+      <div class="rd-panel-title">Sinais do filtro</div>
+
+      <div class="rd-signal-list">
+        <div class="rd-signal-item">
+          <span>Tarefas abertas</span>
+          <strong><%= @data[:summary][:total_open] %></strong>
+        </div>
+        <div class="rd-signal-item">
+          <span>Atrasadas</span>
+          <strong><%= @data[:summary][:total_overdue] %></strong>
+        </div>
+        <div class="rd-signal-item">
+          <span>Fechadas no mes</span>
+          <strong><%= @data[:summary][:closed_month] %></strong>
+        </div>
+        <div class="rd-signal-item">
+          <span>Pessoas com tarefas</span>
+          <strong><%= @data[:summary][:total_assignees] %></strong>
+        </div>
+      </div>
+
+      <div class="rd-side-divider"></div>
+
+      <div class="rd-side-block">
+        <div class="rd-side-title">Retrabalho</div>
+        <% if @data[:rework_summary][:affected].zero? %>
+          <p class="rd-muted-text">Nenhum retrabalho detectado no filtro atual.</p>
+        <% else %>
+          <div class="rd-badge-row">
+            <span class="rd-badge rd-badge--neutral"><%= @data[:rework_summary][:affected] %> tarefas</span>
+            <span class="rd-badge rd-badge--light"><%= @data[:rework_summary][:light] %> leve</span>
+            <span class="rd-badge rd-badge--moderate"><%= @data[:rework_summary][:moderate] %> moderado</span>
+            <span class="rd-badge rd-badge--severe"><%= @data[:rework_summary][:severe] %> grave</span>
+          </div>
+        <% end %>
+      </div>
+
+      <div class="rd-side-divider"></div>
+
+      <div class="rd-side-block">
+        <div class="rd-side-title">Projetos ativos</div>
+        <% if @data[:by_project].empty? %>
+          <p class="rd-muted-text">Sem tarefas abertas nos JOBs selecionados.</p>
+        <% else %>
+          <table class="rd-table rd-table--compact">
+            <thead>
+              <tr>
+                <th>Projeto</th>
+                <th class="rd-count">Abertas</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% @data[:by_project].each do |project| %>
+                <tr>
+                  <td><%= project[:name] %></td>
+                  <td class="rd-count"><strong><%= project[:count] %></strong></td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        <% end %>
+      </div>
+    </section>
+    <% end %>
+  </div>
+  <% end %>
+
+  <% if show_task_list %>
+  <section class="rd-panel rd-panel--tasks">
+    <div class="rd-panel-head">
+      <div>
+        <div class="rd-panel-title rd-panel-title--plain">Lista de Tarefas</div>
+        <div class="rd-panel-subtitle"><%= @data[:total_tasks] %> tarefa(s) no filtro atual</div>
+      </div>
+
+      <% unless @selected_job_ids.empty? || @data[:available_statuses].empty? %>
+        <div class="rd-status-filter">
+          <label class="rd-filter-label" for="rd-status-filter-select">Filtro por status</label>
+          <div class="rd-filter-hint">Selecione um status especifico ou volte para todos.</div>
+          <select id="rd-status-filter-select" class="rd-status-select" onchange="window.location=this.value">
+            <option value="<%= dashboard_home_path(page: 1, pt: @project_tab, st: '', rj: @selected_radar_job_id, job_ids: @selected_job_ids) %>"
+                    <%= 'selected' if @status_filter.nil? %>>Todos os status</option>
+            <% @data[:available_statuses].each do |status_name| %>
+              <option value="<%= dashboard_home_path(page: 1, pt: @project_tab, st: status_name, rj: @selected_radar_job_id, job_ids: @selected_job_ids) %>"
+                      <%= 'selected' if @status_filter == status_name %>><%= status_name %></option>
+            <% end %>
+          </select>
+        </div>
+      <% end %>
+    </div>
+
+    <% unless @selected_job_ids.empty? %>
+      <div class="rd-filter-strip">
+        <span class="rd-filter-label rd-filter-label--inline">Filtro por projeto</span>
+        <span class="rd-filter-hint rd-filter-hint--inline">Clique em um chip para filtrar a lista. Use "Todos" para remover o filtro.</span>
+      </div>
+      <div class="rd-tabs">
+        <%= link_to dashboard_home_path(page: 1, pt: '', st: @status_filter, rj: @selected_radar_job_id, job_ids: @selected_job_ids),
+              class: "rd-tab #{@project_tab.nil? ? 'rd-tab--active' : ''}" do %>
+          Todos
+        <% end %>
+        <% @data[:by_project].each do |project| %>
+          <%= link_to dashboard_home_path(page: 1, pt: project[:name], st: @status_filter, rj: @selected_radar_job_id, job_ids: @selected_job_ids),
+                class: "rd-tab #{@project_tab == project[:name] ? 'rd-tab--active' : ''}" do %>
+            <%= project[:name] %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% if @selected_job_ids.empty? %>
+      <p class="rd-empty">Selecione ao menos um JOB para visualizar tarefas.</p>
+    <% elsif @data[:task_list].empty? %>
+      <p class="rd-empty">Nenhuma tarefa encontrada nos JOBs selecionados.</p>
+    <% else %>
+      <div class="rd-task-hint">
+        <span class="rd-task-hint-label">Leitura do retrabalho:</span>
+        <span class="rd-badge rd-badge--light">Leve</span>
+        <span class="rd-badge rd-badge--moderate">Moderado</span>
+        <span class="rd-badge rd-badge--severe">Grave</span>
+      </div>
+
+      <div class="rd-table-wrap">
+        <table class="rd-table" id="rd-task-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Tarefa</th>
+              <th>Projeto</th>
+              <th>Atribuido a</th>
+              <th>Status</th>
+              <th>Retrabalho</th>
+              <th>Ultima atividade</th>
+              <th>Prazo</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @data[:task_list].each do |task| %>
+              <% row_classes = [] %>
+              <% row_classes << 'rd-row--closed' if task[:is_closed] %>
+              <% row_classes << 'rd-row--overdue' if task[:days_overdue] %>
+              <% row_classes << "rd-row--rework-#{task[:rework_level]}" if task[:rework_level].present? %>
+              <tr class="<%= row_classes.join(' ') %>" data-project="<%= task[:project] %>">
+                <td class="rd-id"><%= link_to "##{task[:id]}", issue_path(task[:id]) %></td>
+                <td>
+                  <%= link_to task[:subject], issue_path(task[:id]) %>
+                </td>
+                <td class="rd-project">
+                  <span class="rd-proj-id">#<%= task[:project_id] %></span>
+                  <%= task[:project] %>
+                </td>
+                <td><span class="rd-assignee"><%= task[:assignee] %></span></td>
+                <td><span class="rd-status-badge"><%= task[:status] %></span></td>
+                <td>
+                  <% if task[:rework_level].present? %>
+                    <span class="rd-badge rd-badge--<%= task[:rework_level] %>" title="<%= task[:rework_details] %>">
+                      <%= task[:rework_label] %>
+                    </span>
+                  <% else %>
+                    <span class="rd-no-date">-</span>
+                  <% end %>
+                </td>
+                <td class="rd-date">
+                  <% if task[:last_activity] %>
+                    <%= task[:last_activity].strftime('%d/%m/%Y %H:%M') %>
+                  <% else %>
+                    <em class="rd-no-activity">Sem atividade</em>
+                  <% end %>
+                </td>
+                <td class="rd-date">
+                  <% if task[:days_overdue] %>
+                    <span class="rd-overdue-badge"><%= task[:days_overdue] %>d atraso</span>
+                  <% elsif task[:days_until] == 0 %>
+                    <span class="rd-due-today">Hoje</span>
+                  <% elsif task[:days_until] %>
+                    <span class="rd-due-soon"><%= task[:days_until] %>d</span>
+                  <% else %>
+                    <span class="rd-no-date">-</span>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+
+      <% if @data[:total_pages] > 1 %>
+        <div class="rd-pagination">
+          <% if @data[:current_page] > 1 %>
+            <%= link_to 'Anterior', dashboard_home_path(page: @data[:current_page] - 1, pt: @project_tab, st: @status_filter, rj: @selected_radar_job_id, job_ids: @selected_job_ids), class: 'rd-page-btn' %>
+          <% end %>
+          <span class="rd-page-info">Pagina <%= @data[:current_page] %> de <%= @data[:total_pages] %></span>
+          <% if @data[:current_page] < @data[:total_pages] %>
+            <%= link_to 'Proxima', dashboard_home_path(page: @data[:current_page] + 1, pt: @project_tab, st: @status_filter, rj: @selected_radar_job_id, job_ids: @selected_job_ids), class: 'rd-page-btn' %>
+          <% end %>
+        </div>
+      <% end %>
+    <% end %>
+  </section>
+  <% end %>
+</div>
